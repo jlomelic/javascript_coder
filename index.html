@@ -3,15 +3,75 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Simulador – Bakery Cookies</title>
+  <title>Simulador de Compra de Galletas (Bakery)</title>
+
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="js/app.js" defer></script>
 </head>
 <body>
-  <h1>Simulador de Compra de Galletas (Bakery)</h1>
-  <p>
-    Simula la compra de galletas estilo americano: elige sabores por código,
-    indica cantidades, aplica cupón, calcula subtotal, IVA y total.
-  </p>
+  <header class="header">
+    <h1>Bakery Cookies · Simulador de Compra</h1>
+    <p class="subtitle">
+      Elige tus galletas estilo americano, agrega al carrito y revisa el total.
+      Los datos del carrito se guardan en tu navegador (localStorage).
+    </p>
+  </header>
 
-  <script src="index.js" defer></script>
+  <main class="layout">
+    <!-- Lista de productos -->
+    <section class="panel">
+      <h2>Galletas disponibles</h2>
+      <div id="product-list" class="product-list">
+        <!-- Se completa desde JS -->
+      </div>
+    </section>
+
+    <!-- Carrito -->
+    <section class="panel">
+      <h2>Tu carrito</h2>
+
+      <div id="cart-empty-message" class="message">
+        Aún no agregas galletas al carrito.
+      </div>
+
+      <table class="cart-table" id="cart-table">
+        <thead>
+          <tr>
+            <th>Galleta</th>
+            <th>Precio</th>
+            <th>Cantidad</th>
+            <th>Subtotal</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="cart-body">
+          <!-- JS -->
+        </tbody>
+      </table>
+
+      <div class="cart-footer">
+        <div class="totals">
+          <span>Subtotal: $<span id="subtotal-value">0.00</span></span>
+          <span>IVA (16%): $<span id="iva-value">0.00</span></span>
+          <strong>Total: $<span id="total-value">0.00</span></strong>
+        </div>
+
+        <div class="cart-actions">
+          <button id="clear-cart-btn" class="btn btn-secondary">
+            Vaciar carrito
+          </button>
+          <button id="checkout-btn" class="btn btn-primary">
+            Simular compra
+          </button>
+        </div>
+      </div>
+
+      <p id="feedback" class="feedback"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <small>Entregable 2 · Simulador JS + DOM + Storage · Jair Lomelí</small>
+  </footer>
 </body>
 </html>
