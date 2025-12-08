@@ -1,0 +1,8 @@
+[
+  { "code": "CHOCO", "name": "Choco Chips",           "price": 25 },
+  { "code": "DOBLE", "name": "Doble Chocolate",       "price": 28 },
+  { "code": "AVENA", "name": "Avena con Pasas",       "price": 22 },
+  { "code": "REDV",  "name": "Red Velvet",            "price": 30 },
+  { "code": "MM",    "name": "M&M's",                 "price": 27 },
+  { "code": "NUEZ",  "name": "Mantequilla con Nuez",  "price": 26 }
+]

@@ -5,17 +5,52 @@
 const IVA = 0.16;
 const STORAGE_KEY = "bakeryCart";
 
-// Catálogo de galletas (array de objetos)
-const products = [
-  { code: "CHOCO", name: "Choco Chips", price: 25 },
-  { code: "DOBLE", name: "Doble Chocolate", price: 28 },
-  { code: "AVENA", name: "Avena con Pasas", price: 22 },
-  { code: "REDV", name: "Red Velvet", price: 30 },
-  { code: "MM", name: "M&M's", price: 27 },
-  { code: "NUEZ", name: "Mantequilla con Nuez", price: 26 }
-];
+// Referencias al DOM
+const productListEl       = document.getElementById("product-list");
+const cartBodyEl          = document.getElementById("cart-body");
+const cartTableEl         = document.getElementById("cart-table");
+const cartEmptyMessageEl  = document.getElementById("cart-empty-message");
 
+const subtotalValueEl     = document.getElementById("subtotal-value");
+const ivaValueEl          = document.getElementById("iva-value");
+const totalValueEl        = document.getElementById("total-value");
+
+const clearCartBtn        = document.getElementById("clear-cart-btn");
+const checkoutBtn         = document.getElementById("checkout-btn");
+const feedbackEl          = document.getElementById("feedback");
+
+// Catálogo de galletas
+let products = [];
+
+// ===============================
+// Cargar catálogo desde JSON con fetch
+// ===============================
+
+function loadProducts() {
+  return fetch("/JS/data/products.json")
+    .then(response => {
+      if (!response.ok) {
+        throw new Error("No se pudo cargar el catálogo");
+      }
+      return response.json();
+    })
+    .then(data => {
+      if (Array.isArray(data)) {
+        products = data;
+      } else {
+        products = [];
+      }
+    })
+    .catch(() => {
+      
+      products = [];
+    });
+}
+
+// ===============================
 // Objeto encargado de manejar el carrito
+// ===============================
+
 const cartManager = {
   items: [],
 
@@ -28,7 +63,8 @@ const cartManager = {
         this.items = parsed;
       }
     } catch (err) {
-      console.error("Error leyendo storage:", err);
+      
+      this.items = [];
     }
   },
 
@@ -85,154 +121,182 @@ const cartManager = {
 };
 
 // ===============================
-// Manejo del DOM y eventos
+// Render de productos
 // ===============================
 
-document.addEventListener("DOMContentLoaded", () => {
-  const productListEl = document.getElementById("product-list");
-  const cartBodyEl = document.getElementById("cart-body");
-  const cartTableEl = document.getElementById("cart-table");
-  const cartEmptyMessageEl = document.getElementById("cart-empty-message");
+function renderProducts() {
+  productListEl.innerHTML = "";
 
-  const subtotalValueEl = document.getElementById("subtotal-value");
-  const ivaValueEl = document.getElementById("iva-value");
-  const totalValueEl = document.getElementById("total-value");
+  products.forEach(product => {
+    const card = document.createElement("article");
+    card.className = "product-card";
 
-  const clearCartBtn = document.getElementById("clear-cart-btn");
-  const checkoutBtn = document.getElementById("checkout-btn");
-  const feedbackEl = document.getElementById("feedback");
+    card.innerHTML = `
+      <div class="product-name">${product.name}</div>
+      <div class="product-code">Código: ${product.code}</div>
+      <div class="product-price">$${product.price.toFixed(2)} c/u</div>
+      <div class="product-actions">
+        <input
+          type="number"
+          min="1"
+          value="1"
+          class="product-qty-input"
+          data-code="${product.code}"
+        />
+        <button class="btn btn-primary" data-add-code="${product.code}">
+          Agregar
+        </button>
+      </div>
+    `;
 
-  // ---- Render de productos ----
-  function renderProducts() {
-    productListEl.innerHTML = "";
+    productListEl.appendChild(card);
+  });
+}
 
-    products.forEach(product => {
-      const card = document.createElement("article");
-      card.className = "product-card";
+// ===============================
+// Render del carrito
+// ===============================
 
-      card.innerHTML = `
-        <div class="product-name">${product.name}</div>
-        <div class="product-code">Código: ${product.code}</div>
-        <div class="product-price">$${product.price.toFixed(2)} c/u</div>
-        <div class="product-actions">
-          <input
-            type="number"
-            min="1"
-            value="1"
-            class="product-qty-input"
-            data-code="${product.code}"
-          />
-          <button class="btn btn-primary" data-add-code="${product.code}">
-            Agregar
+function renderCart() {
+  cartBodyEl.innerHTML = "";
+
+  if (cartManager.items.length === 0) {
+    cartTableEl.style.display = "none";
+    cartEmptyMessageEl.style.display = "block";
+  } else {
+    cartTableEl.style.display = "table";
+    cartEmptyMessageEl.style.display = "none";
+
+    cartManager.items.forEach(item => {
+      const row = document.createElement("tr");
+      const subtotalItem = item.price * item.quantity;
+
+      row.innerHTML = `
+        <td>${item.name}</td>
+        <td>$${item.price.toFixed(2)}</td>
+        <td>${item.quantity}</td>
+        <td>$${subtotalItem.toFixed(2)}</td>
+        <td>
+          <button class="btn btn-secondary btn-sm" data-remove-code="${item.code}">
+            Quitar
           </button>
-        </div>
+        </td>
       `;
 
-      productListEl.appendChild(card);
+      cartBodyEl.appendChild(row);
     });
   }
 
-  // ---- Render del carrito ----
-  function renderCart() {
-    cartBodyEl.innerHTML = "";
+  const totals = cartManager.getTotals();
+  subtotalValueEl.textContent = totals.subtotal.toFixed(2);
+  ivaValueEl.textContent = totals.iva.toFixed(2);
+  totalValueEl.textContent = totals.total.toFixed(2);
+}
 
-    if (cartManager.items.length === 0) {
-      cartTableEl.style.display = "none";
-      cartEmptyMessageEl.style.display = "block";
-    } else {
-      cartTableEl.style.display = "table";
-      cartEmptyMessageEl.style.display = "none";
+// ===============================
+// Mensajes de feedback en la UI
+// ===============================
 
-      cartManager.items.forEach(item => {
-        const row = document.createElement("tr");
+function showFeedback(message, isError = false) {
+  feedbackEl.textContent = message;
+  feedbackEl.style.color = isError ? "#ef9a9a" : "#90caf9";
+  if (!message) return;
 
-        const subtotalItem = item.price * item.quantity;
+  setTimeout(() => {
+    feedbackEl.textContent = "";
+  }, 3000);
+}
 
-        row.innerHTML = `
-          <td>${item.name}</td>
-          <td>$${item.price.toFixed(2)}</td>
-          <td>${item.quantity}</td>
-          <td>$${subtotalItem.toFixed(2)}</td>
-          <td>
-            <button class="btn btn-secondary btn-sm" data-remove-code="${item.code}">
-              Quitar
-            </button>
-          </td>
-        `;
+// ===============================
+// Eventos
+// ===============================
 
-        cartBodyEl.appendChild(row);
-      });
-    }
+// Click en "Agregar" (delegación en el contenedor)
+productListEl.addEventListener("click", event => {
+  const addButton = event.target.closest("[data-add-code]");
+  if (!addButton) return;
 
-    const totals = cartManager.getTotals();
-    subtotalValueEl.textContent = totals.subtotal.toFixed(2);
-    ivaValueEl.textContent = totals.iva.toFixed(2);
-    totalValueEl.textContent = totals.total.toFixed(2);
+  const code = addButton.getAttribute("data-add-code");
+  const qtyInput = productListEl.querySelector(`.product-qty-input[data-code="${code}"]`);
+  const quantity = qtyInput ? qtyInput.value : 1;
+
+  const result = cartManager.addItem(code, quantity);
+  renderCart();
+  showFeedback(result.message, !result.ok);
+});
+
+// Click en "Quitar" en el carrito
+cartBodyEl.addEventListener("click", event => {
+  const removeButton = event.target.closest("[data-remove-code]");
+  if (!removeButton) return;
+
+  const code = removeButton.getAttribute("data-remove-code");
+  cartManager.removeItem(code);
+  renderCart();
+  showFeedback("Producto eliminado del carrito.");
+});
+
+// Vaciar carrito con SweetAlert
+clearCartBtn.addEventListener("click", () => {
+  if (cartManager.items.length === 0) {
+    showFeedback("El carrito ya está vacío.");
+    return;
   }
 
-  // ---- Mensajes de feedback en la UI ----
-  function showFeedback(message, isError = false) {
-    feedbackEl.textContent = message;
-    feedbackEl.style.color = isError ? "#ef9a9a" : "#90caf9";
-    if (!message) return;
+  Swal.fire({
+    title: "¿Vaciar carrito?",
+    text: "Se eliminarán todas las galletas agregadas.",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Sí, vaciar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#e53935",
+    cancelButtonColor: "#424242"
+  }).then(result => {
+    if (result.isConfirmed) {
+      cartManager.clear();
+      renderCart();
+      showFeedback("Carrito vaciado correctamente.");
+    }
+  });
+});
 
-    setTimeout(() => {
-      feedbackEl.textContent = "";
-    }, 3000);
+// Simular compra con SweetAlert y vaciar carrito
+checkoutBtn.addEventListener("click", () => {
+  if (cartManager.items.length === 0) {
+    showFeedback("Agrega al menos una galleta antes de simular la compra.", true);
+    return;
   }
 
-  // ---- Eventos ----
+  const totals = cartManager.getTotals();
 
-  // Click en "Agregar" (delegación de eventos sobre product-list)
-  productListEl.addEventListener("click", event => {
-    const addButton = event.target.closest("[data-add-code]");
-    if (!addButton) return;
-
-    const code = addButton.getAttribute("data-add-code");
-    const qtyInput = productListEl.querySelector(`.product-qty-input[data-code="${code}"]`);
-    const quantity = qtyInput ? qtyInput.value : 1;
-
-    const result = cartManager.addItem(code, quantity);
-    renderCart();
-    showFeedback(result.message, !result.ok);
-  });
-
-  // Click en "Quitar" en el carrito
-  cartBodyEl.addEventListener("click", event => {
-    const removeButton = event.target.closest("[data-remove-code]");
-    if (!removeButton) return;
-
-    const code = removeButton.getAttribute("data-remove-code");
-    cartManager.removeItem(code);
-    renderCart();
-    showFeedback("Producto eliminado del carrito.");
-  });
-
-  // Vaciar carrito
-  clearCartBtn.addEventListener("click", () => {
-    if (cartManager.items.length === 0) {
-      showFeedback("El carrito ya está vacío.");
-      return;
+  Swal.fire({
+    title: "¿Seguro que quieres simular la compra?",
+    text: `Total a pagar: $${totals.total.toFixed(2)}.`,
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "Sí, simular compra",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: "#ff7043",
+    cancelButtonColor: "#424242"
+  }).then(result => {
+    if (result.isConfirmed) {
+      cartManager.clear();
+      renderCart();
+      showFeedback(
+        `Compra simulada correctamente por $${totals.total.toFixed(2)} (guardado en tu navegador).`
+      );
     }
-    cartManager.clear();
-    renderCart();
-    showFeedback("Carrito vaciado correctamente.");
   });
+});
 
-  // Simular compra (solo mensaje visual, no alert)
-  checkoutBtn.addEventListener("click", () => {
-    if (cartManager.items.length === 0) {
-      showFeedback("Agrega al menos una galleta antes de simular la compra.", true);
-      return;
-    }
-    const totals = cartManager.getTotals();
-    showFeedback(
-      `Compra simulada. Total a pagar: $${totals.total.toFixed(2)} (guardado en tu navegador).`
-    );
-  });
+// ===============================
+// Inicialización
+// ===============================
 
-  // ---- Inicialización ----
+loadProducts().then(() => {
   cartManager.loadFromStorage();
   renderProducts();
   renderCart();
 });
+
